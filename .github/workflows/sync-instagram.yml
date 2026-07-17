@@ -1,0 +1,83 @@
+# Kéo số liệu Instagram -> Lark Base "17.1 Data Instagram" (+ profile 17.3).
+#
+# Chạy bằng 3 cách:
+#   1. TỰ ĐỘNG mỗi ngày  — cron bên dưới (01:00 UTC = 08:00 giờ VN).
+#   2. Bấm tay           — tab Actions → sync-instagram → "Run workflow".
+#   3. Gọi qua HTTP      — POST https://api.github.com/repos/<user>/<repo>/dispatches
+#      body: {"event_type":"sync-instagram","client_payload":{"base_id":"...","table_media":"..."}}
+#      (dùng cho nút bấm / automation trong Lark Base — xem docs/05-lark-automation.md)
+#
+# client_payload (giá trị KHÔNG bí mật) ghi đè Variables → 1 repo phục vụ nhiều khách/nhiều base.
+name: sync-instagram
+
+on:
+  schedule:
+    - cron: "0 1 * * *"        # 08:00 giờ VN mỗi ngày. GitHub cron theo UTC và có thể trễ vài phút.
+  repository_dispatch:
+    types: [sync-instagram]
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Chỉ lấy N bài đầu (bỏ trống = lấy hết)"
+        required: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Canh hạn token TRƯỚC. Token Page không hết hạn, NHƯNG data access hết sau ~90 ngày
+      # -> script exit 2 khi sắp hết để log Actions báo đỏ, không chết âm thầm.
+      - name: Canh hạn token Instagram
+        continue-on-error: true      # cảnh báo KHÔNG được chặn phần kéo số liệu
+        env:
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          META_APP_ID:     ${{ vars.META_APP_ID }}
+          IG_USER_ID:      ${{ github.event.client_payload.ig_user_id || vars.IG_USER_ID }}
+        run: node ".claude/skills/hmh-AIOS-sync-instagram-lark/scripts/refresh-token.mjs"
+
+      # Profile (follower/following/số bài) — nhanh. Thiếu TABLE_PROFILE thì bỏ qua.
+      - name: Sync PROFILE Instagram -> Lark (17.3)
+        if: ${{ vars.TABLE_PROFILE != '' || github.event.client_payload.table_profile != '' }}
+        continue-on-error: true      # profile lỗi KHÔNG được chặn phần kéo media
+        env:
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          LARK_APP_ID:     ${{ vars.LARK_APP_ID }}
+          LARK_DOMAIN:     ${{ github.event.client_payload.domain  || vars.LARK_DOMAIN }}
+          LARK_BASE_ID:    ${{ github.event.client_payload.base_id || vars.LARK_BASE_ID }}
+          TABLE_PROFILE:   ${{ github.event.client_payload.table_profile || vars.TABLE_PROFILE }}
+          META_APP_ID:     ${{ vars.META_APP_ID }}
+          IG_USER_ID:      ${{ github.event.client_payload.ig_user_id || vars.IG_USER_ID }}
+          IG_GRAPH_VERSION: ${{ vars.IG_GRAPH_VERSION }}
+        run: node ".claude/skills/hmh-AIOS-sync-instagram-lark/scripts/sync-profile-instagram.mjs"
+
+      - name: Sync MEDIA Instagram -> Lark (17.1)
+        env:
+          # ---- BÍ MẬT → GitHub Secrets ----
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          # ---- KHÔNG bí mật → Variables (client_payload ghi đè nếu có) ----
+          LARK_APP_ID:      ${{ vars.LARK_APP_ID }}
+          LARK_DOMAIN:      ${{ github.event.client_payload.domain     || vars.LARK_DOMAIN }}
+          LARK_BASE_ID:     ${{ github.event.client_payload.base_id    || vars.LARK_BASE_ID }}
+          TABLE_MEDIA:      ${{ github.event.client_payload.table_media || vars.TABLE_MEDIA }}
+          META_APP_ID:      ${{ vars.META_APP_ID }}
+          IG_USER_ID:       ${{ github.event.client_payload.ig_user_id || vars.IG_USER_ID }}
+          FB_PAGE_ID:       ${{ vars.FB_PAGE_ID }}
+          IG_GRAPH_VERSION: ${{ vars.IG_GRAPH_VERSION }}
+        run: |
+          LIMIT="${{ github.event.client_payload.limit || inputs.limit }}"
+          if [ -n "$LIMIT" ]; then
+            node ".claude/skills/hmh-AIOS-sync-instagram-lark/scripts/sync-instagram-lark.mjs" --limit "$LIMIT"
+          else
+            node ".claude/skills/hmh-AIOS-sync-instagram-lark/scripts/sync-instagram-lark.mjs"
+          fi

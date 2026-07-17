@@ -1,0 +1,24 @@
+{
+  "_huong_dan": "Copy thành config.local.json rồi điền. KHÔNG commit config.local.json.",
+
+  "larkDomain": "https://open.larksuite.com",
+  "larkAppId": "cli_xxxxxxxxxxxxxxx",
+  "larkAppSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "appToken": "bascnXXXXXXXXXXXXXXXXXX",
+  "_appToken": "Cùng Base với skill sync. ID trong URL: https://.../base/<appToken>?table=tblXXX",
+
+  "tablePost": "tblXXXXXXXXXXXX",
+  "_tablePost": "Bảng '17.2 Đăng bài Instagram' — do setup-tables.mjs của skill sync tạo. Dán table_id vào đây.",
+
+  "graphVersion": "v21.0",
+  "metaAppId": "1234567890",
+  "metaAppSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+
+  "tokenFile": "../../hmh-AIOS-sync-instagram-lark/scripts/config.local.json",
+  "_tokenFile": "DÙNG CHUNG token với skill sync: trỏ về config.local.json của hmh-AIOS-sync-instagram-lark. Khi đó accessToken/igUserId/pageId tự lấy từ đó, KHÔNG cần điền lại bên dưới.",
+
+  "accessToken": "",
+  "igUserId": "",
+  "pageId": "",
+  "_token": "Chỉ điền 3 khoá này nếu KHÔNG dùng tokenFile (chạy skill đăng độc lập). ⚠️ Cần scope instagram_content_publish."
+}

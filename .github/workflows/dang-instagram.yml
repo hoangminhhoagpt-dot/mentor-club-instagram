@@ -1,0 +1,57 @@
+# Đăng Reel/ảnh từ Lark Base "17.2 Đăng bài Instagram" -> Instagram (LÊN TƯỜNG thật).
+#
+# ĐĂNG THEO NÚT BẤM: người dùng tick ô "Đăng ngay" trên 1 dòng -> Lark Automation gọi HTTP
+# kèm record_id -> script đăng ĐÚNG dòng đó rồi tự bỏ tick.
+#
+#   POST https://api.github.com/repos/<user>/<repo>/dispatches
+#   body: {"event_type":"dang-instagram","client_payload":{"record_id":"recXXX"}}
+#
+# Không truyền record_id -> quét bảng, đăng mọi dòng CÓ TICK và CHƯA có Media ID.
+# ⚠️ KHÔNG đặt cron cho workflow này — đăng bài phải do người bấm, không tự chạy nền.
+name: dang-instagram
+
+on:
+  repository_dispatch:
+    types: [dang-instagram]
+  workflow_dispatch:
+    inputs:
+      record_id:
+        description: "record_id của dòng cần đăng (bỏ trống = đăng mọi dòng có tick)"
+        required: false
+      dry_run:
+        description: "true = chỉ liệt kê, không đăng"
+        required: false
+        default: "false"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Đăng bài Instagram (17.2)
+        env:
+          # ---- BÍ MẬT → GitHub Secrets ----
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          # ---- KHÔNG bí mật → Variables (client_payload ghi đè nếu có) ----
+          LARK_APP_ID:      ${{ vars.LARK_APP_ID }}
+          LARK_DOMAIN:      ${{ github.event.client_payload.domain   || vars.LARK_DOMAIN }}
+          LARK_BASE_ID:     ${{ github.event.client_payload.base_id  || vars.LARK_BASE_ID }}
+          TABLE_POST:       ${{ github.event.client_payload.table_post || vars.TABLE_POST }}
+          META_APP_ID:      ${{ vars.META_APP_ID }}
+          IG_USER_ID:       ${{ github.event.client_payload.ig_user_id || vars.IG_USER_ID }}
+          FB_PAGE_ID:       ${{ vars.FB_PAGE_ID }}
+          IG_GRAPH_VERSION: ${{ vars.IG_GRAPH_VERSION }}
+          # record_id do Lark Automation truyền vào -> script đăng đúng dòng đó
+          RECORD_ID:        ${{ github.event.client_payload.record_id || inputs.record_id }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.client_payload.dry_run || inputs.dry_run }}" = "true" ]; then
+            ARGS="--dry-run"
+          fi
+          node ".claude/skills/hmh-AIOS-dang-instagram/scripts/post-instagram.mjs" $ARGS

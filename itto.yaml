@@ -1,0 +1,100 @@
+# ============================================================================
+# itto.yaml — HỢP ĐỒNG ITTO của gói mentor-club-instagram (Instagram ⇄ Lark Base)
+# Gói BỌC 2 skill ngay trong repo → workflow chạy script theo path skill.
+# ZERO-DEPENDENCY: soát bằng `node check-itto.mjs` (không cần npm install).
+# ============================================================================
+
+package: mentor-club-instagram
+version: 1.0.0
+skills:
+  - hmh-AIOS-sync-instagram-lark    # kéo số liệu (17.1 media, 17.3 profile)
+  - hmh-AIOS-dang-instagram         # đăng Reel/ảnh (17.2 → LÊN TƯỜNG thật)
+
+# ── I — INPUT: chuẩn bị TRƯỚC khi chạy ──
+input:
+  dieu_kien_bat_buoc:
+    - "Instagram phải là tài khoản BUSINESS hoặc CREATOR (cá nhân KHÔNG có API)"
+    - "IG phải LIÊN KẾT với một Facebook Page (mọi lệnh đi qua Page)"
+    - "Có Meta App (developers.facebook.com) đã thêm sản phẩm Instagram"
+    - "Người cấp quyền phải là admin của cả Page lẫn IG"
+  base_mau:
+    template_url: "https://<link-nhan-ban-Base-Instagram>"   # <đổi khi bàn giao>
+    setup: node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/setup-tables.mjs
+    tables:
+      - "17.1 Data Instagram    → Variable TABLE_MEDIA"
+      - "17.2 Đăng bài Instagram → Variable TABLE_POST"
+      - "17.3 Profile Instagram  → Variable TABLE_PROFILE"
+  secrets:                        # GitHub Secrets (hoặc config.local.json khi chạy máy)
+    - LARK_APP_SECRET
+    - META_APP_SECRET
+    - IG_ACCESS_TOKEN
+  variables:                      # GitHub Variables (không bí mật; client_payload ghi đè)
+    - LARK_APP_ID
+    - LARK_DOMAIN
+    - LARK_BASE_ID
+    - TABLE_MEDIA
+    - TABLE_POST
+    - TABLE_PROFILE
+    - META_APP_ID
+    - IG_USER_ID
+    - FB_PAGE_ID
+    - IG_GRAPH_VERSION
+  scopes_token:
+    - instagram_basic
+    - instagram_content_publish
+    - instagram_manage_insights
+    - pages_show_list
+    - pages_read_engagement
+    - business_management
+  phieu_input: docs/00-PHIEU-INPUT.md
+  preflight: node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/check-setup.mjs  # + node check-itto.mjs
+
+# ── T — TECH ──
+tech:
+  - Lark Base
+  - Instagram Graph API (Meta) — kéo media/profile/insight
+  - Instagram Content Publishing API — đăng Reel (resumable upload) + ảnh (image_url)
+  - Lark drive batch_get_tmp_download_url — sinh link tải tạm cho Meta cURL (KHỎI host web)
+  - GitHub Actions
+  - "zero-dependency (Node >= 18, không npm install)"
+
+# ── T — TOOL ──
+tool:
+  setup:   node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/setup-tables.mjs
+  auth:    node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/get-instagram-token.mjs
+  refresh: node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/refresh-token.mjs
+  check:   node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/check-setup.mjs
+  profile: node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/sync-profile-instagram.mjs
+  triggers:
+    - event_type: sync-instagram
+      script: node .claude/skills/hmh-AIOS-sync-instagram-lark/scripts/sync-instagram-lark.mjs
+      desc: "Kéo media 17.1 (+ profile 17.3) — cron 08:00 VN / nút / HTTP"
+    - event_type: dang-instagram
+      script: node .claude/skills/hmh-AIOS-dang-instagram/scripts/post-instagram.mjs
+      desc: "Đăng 1 dòng 17.2 lên Instagram theo record_id (nút 'Đăng ngay')"
+
+# ── O — OUTPUT ──
+output:
+  writes_back:
+    - "17.1 upsert media theo media_id (like/comment/reach/saved/shares/views/caption/thumbnail)"
+    - "17.3 upsert profile theo ig_user_id (follower/following/số bài/avatar/bio)"
+    - "17.2 Media ID + Link bài + trạng thái; tự BỎ TICK 'Đăng ngay' (không đăng lặp)"
+  proof: "tab Actions xanh + 17.1/17.3 có dữ liệu + 17.2 có Media ID/Link bài"
+  note: |
+    Đăng LÊN TƯỜNG thật (khác TikTok chỉ vào hộp thư). Reel + ảnh đều chỉ cần ĐÍNH FILE vào Lark
+    — script tự sinh link tải tạm, KHÔNG phải host web. Hạn mức 50-100 bài/24h tuỳ tài khoản.
+    ⚠️ Instagram KHÔNG có API xoá bài — đăng nhầm phải vào app xoá tay.
+  multi_tenant: "1 repo phục vụ nhiều base: truyền base_id/table_*/ig_user_id qua client_payload."
+
+# ── Cảnh báo vận hành ──
+warnings:
+  token_2_dong_ho: |
+    Page token có expires_at=0 (KHÔNG hết hạn) NHƯNG Meta còn khoá thứ 2:
+    data_access_expires_at ~90 NGÀY. Hết mốc đó mọi lệnh lỗi 190.
+    fb_exchange_token KHÔNG reset được — Meta bắt buộc người authorize lại.
+    → Thoát vĩnh viễn: dùng SYSTEM USER TOKEN của Business Manager (không dính vòng 90 ngày).
+    → Lưới an toàn: refresh-token.mjs chạy trong workflow sync, exit 2 khi sắp hết.
+  app_id_de_nham: |
+    "Instagram App ID" (tab Instagram) KHÁC "App ID" (Settings → Basic).
+    META_APP_ID phải là App ID ở Settings → Basic, và TOKEN phải sinh từ ĐÚNG app đó,
+    nếu không fb_exchange_token báo "access token does not belong to application".

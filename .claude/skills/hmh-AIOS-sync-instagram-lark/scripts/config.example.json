@@ -1,0 +1,33 @@
+{
+  "_huong_dan": "Copy file này thành config.local.json rồi điền. TUYỆT ĐỐI không commit config.local.json.",
+
+  "larkDomain": "https://open.larksuite.com",
+  "_larkDomain": "Lark quốc tế: https://open.larksuite.com | Feishu (Trung Quốc): https://open.feishu.cn",
+
+  "larkAppId": "cli_xxxxxxxxxxxxxxx",
+  "larkAppSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "_lark": "Lark Developer Console → app của bạn → Credentials & Basic Info.",
+
+  "appToken": "bascnXXXXXXXXXXXXXXXXXX",
+  "_appToken": "ID của Base — lấy trong URL: https://.../base/<appToken>?table=tblXXX",
+
+  "tableMedia": "tblXXXXXXXXXXXX",
+  "tableProfile": "tblXXXXXXXXXXXX",
+  "tablePost": "tblXXXXXXXXXXXX",
+  "_tables": "Chạy `node setup-tables.mjs` để TỰ TẠO 3 bảng — script in ra đúng 3 id này.",
+
+  "graphVersion": "v21.0",
+  "_graphVersion": "Phiên bản Graph API. Nếu Meta báo version deprecated thì nâng lên (vd v23.0).",
+
+  "metaAppId": "1234567890",
+  "metaAppSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "_meta": "https://developers.facebook.com/apps → App của bạn → Settings → Basic (App ID + App Secret).",
+
+  "accessToken": "",
+  "igUserId": "",
+  "pageId": "",
+  "_token": "Chạy: node get-instagram-token.mjs exchange \"<short_user_token>\" → discover → use <pageId>. Script tự điền accessToken/igUserId/pageId vào đây.",
+
+  "tokenFile": "",
+  "_tokenFile": "Để trống ở skill này (đây là NƠI giữ token gốc). Skill đăng (hmh-AIOS-dang-instagram) sẽ trỏ tokenFile về file này để dùng chung."
+}
